@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "../ctx";
 import { Icon, Badge, Empty, EMAIL } from "../ui";
 
-const PERFIS = ["Administrador", "Instrutor", "Supervisor", "Técnico", "Inspetor"];
+const PERFIS = ["Administrador","Técnico", "Inspetor"];
 
 export function UserTable({ list, onEdit }) {
   if (!list.length) return <Empty>Nenhum usuário encontrado. Ajuste os filtros ou crie um novo usuário.</Empty>;
