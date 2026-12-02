@@ -7,7 +7,6 @@ import Overview from "./pages/Overview";
 import Usuarios from "./pages/Usuarios";
 import Crud from "./pages/Crud";
 import Painel from "./pages/Painel";
-import APITest from "./pages/APITest";
 
 const NAV = {
   admin: [
@@ -16,13 +15,11 @@ const NAV = {
     ["clientes", "Clientes", "i-build"],
     ["locais", "Locais", "i-pin"],
     ["equipamentos", "Equipamentos", "i-mon"],
-    ["api-test", "Teste API", "i-gear"],
   ],
   instrutor: [
     ["painel", "Painel", "i-grid"],
     ["tarefas", "Atribuições", "i-check"],
     ["tecnicos", "Técnicos", "i-user"],
-    ["api-test", "Teste API", "i-gear"],
   ],
 };
 
@@ -152,7 +149,6 @@ export default function App() {
     if (hash === "visao-geral") page = <Overview />;
     else if (hash === "usuarios") page = <Usuarios />;
     else if (hash === "painel") page = <Painel />;
-    else if (hash === "api-test") page = <APITest />;
     else page = <Crud key={hash} id={hash} />;
   }
 
