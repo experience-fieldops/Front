@@ -2,6 +2,18 @@ import { useState } from "react";
 import { Icon, EMAIL } from "../ui";
 import { API } from "../api";
 
+// Usuários padrão do backend (baseado no DataSeeder)
+const DEFAULT_USERS = [
+  { email: "admin@fieldops.com", password: "admin123", role: "admin", name: "Admin FieldOps" },
+  { email: "gerente@fieldops.com", password: "gerente123", role: "admin", name: "Carlos Mendes" },
+  { email: "inspetor@fieldops.com", password: "inspetor123", role: "instrutor", name: "João Silva" },
+  { email: "revisor@fieldops.com", password: "revisor123", role: "admin", name: "Ana Costa" },
+  { email: "mferreira@fieldops.com", password: "admin123", role: "instrutor", name: "Mariana Ferreira" },
+  { email: "palmeida@fieldops.com", password: "admin123", role: "instrutor", name: "Pedro Almeida" },
+  { email: "flima@fieldops.com", password: "admin123", role: "admin", name: "Fernanda Lima" },
+  { email: "instrutor@fieldops.com", password: "admin123", role: "instrutor", name: "Instrutor Demo" },
+];
+
 export default function Login({ onLogin, toast }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,48 +37,68 @@ export default function Login({ onLogin, toast }) {
     setLoading(true);
     
     try {
-      // Modo demonstração - verificar se estamos sem backend
-      if (!import.meta.env.VITE_API_URL) {
-        console.log("Modo demonstração: usando dados mock");
-        // Simulação de login com delay
-        await new Promise(resolve => setTimeout(resolve, 500));
-        const role = /^instrutor/i.test(email.trim()) ? "instrutor" : "admin";
-        if (rememberMe) {
-          localStorage.setItem('demoUser', JSON.stringify({ email, role }));
+      // Primeiro tenta login com backend real
+      if (import.meta.env.VITE_API_URL) {
+        try {
+          const response = await API.login(email.trim(), password);
+          
+          if (response && response.token && response.user) {
+            // Sucesso com backend real
+            if (rememberMe) {
+              localStorage.setItem('authToken', response.token);
+              localStorage.setItem('userRole', response.user.role);
+              localStorage.setItem('userEmail', response.user.email);
+              localStorage.setItem('userName', response.user.name);
+            } else {
+              sessionStorage.setItem('authToken', response.token);
+              sessionStorage.setItem('userRole', response.user.role);
+              sessionStorage.setItem('userEmail', response.user.email);
+              sessionStorage.setItem('userName', response.user.name);
+            }
+            
+            // Mapeia role do backend para frontend
+            let frontendRole = "admin";
+            if (response.user.role === "INSPECTOR" || 
+                response.user.role.toLowerCase().includes("inspector") ||
+                /^instrutor/i.test(email.trim())) {
+              frontendRole = "instrutor";
+            }
+            
+            onLogin(frontendRole);
+            return;
+          }
+        } catch (apiError) {
+          console.log("Backend não disponível ou erro na API:", apiError.message);
+          // Continua para modo demonstração
         }
-        onLogin(role);
-        return;
       }
       
-      // Modo real com backend
-      const response = await API.login(email.trim(), password);
+      // Modo demonstração - verifica usuários padrão
+      const user = DEFAULT_USERS.find(u => 
+        u.email.toLowerCase() === email.trim().toLowerCase() && 
+        u.password === password
+      );
       
-      if (response && response.token && response.role) {
+      if (user) {
+        console.log("Modo demonstração: usando usuário padrão", user.email);
+        
         if (rememberMe) {
-          localStorage.setItem('authToken', response.token);
-          localStorage.setItem('userRole', response.role);
-          localStorage.setItem('userEmail', email.trim());
-        } else {
-          sessionStorage.setItem('authToken', response.token);
-          sessionStorage.setItem('userRole', response.role);
-          sessionStorage.setItem('userEmail', email.trim());
+          localStorage.setItem('demoUser', JSON.stringify({ 
+            email: user.email, 
+            role: user.role, 
+            name: user.name 
+          }));
         }
         
-        // Recupera o perfil baseado na role da resposta
-        let frontendRole = "admin";
-        if (response.role.toLowerCase().includes("technician") || 
-            response.role.toLowerCase().includes("instrutor") ||
-            /^instrutor/i.test(email.trim())) {
-          frontendRole = "instrutor";
-        }
-        
-        onLogin(frontendRole);
+        toast(`Bem-vindo(a), ${user.name}! (Modo demonstração)`);
+        onLogin(user.role);
       } else {
-        setError("Credenciais inválidas ou erro na resposta do servidor.");
+        setError("Credenciais inválidas. Use um dos usuários padrão.");
       }
+      
     } catch (error) {
       console.error("Login error:", error);
-      setError(error.message || "Erro ao fazer login. Tente novamente.");
+      setError("Erro ao fazer login. Tente novamente.");
     } finally {
       setLoading(false);
     }
