@@ -17,16 +17,45 @@ export default function Crud({ id }) {
   const blank = (r = {}) => {
     const v = { status: r.status || c.st[0] };
     c.f.forEach((f) => { v[f[0]] = r[f[0]] || (f[2] === "select" ? optsFor(f)[0] || "" : ""); });
+    // Inicializar equipamentos como array vazio se for tarefa
+    if (id === "tarefas") {
+      v.equipamentos = r.equipamentos || [];
+    }
     return v;
   };
   const [form, setForm] = useState(() => (pend && !c.go ? { id: null, v: blank(pend), err: "" } : null));
   useEffect(() => { setPend(null); }, []);
 
   const setV = (k, val) => setForm((f) => ({ ...f, v: { ...f.v, [k]: val } }));
-  const cell = (x, k) =>
-    id === "tecnicos" && k === "abertas"
-      ? String(db.tarefas.filter((t) => t.tecnico === x.nome && ["Pendente", "Em andamento"].includes(t.status)).length)
-      : x[k];
+  
+  // Funções específicas para equipamentos múltiplos
+  const addEquipamento = (equip) => {
+    if (!equip) return;
+    setForm((f) => {
+      const equipamentos = [...(f.v.equipamentos || []), equip];
+      return { ...f, v: { ...f.v, equipamentos } };
+    });
+  };
+  
+  const removeEquipamento = (index) => {
+    setForm((f) => {
+      const equipamentos = [...(f.v.equipamentos || [])];
+      equipamentos.splice(index, 1);
+      return { ...f, v: { ...f.v, equipamentos } };
+    });
+  };
+  const cell = (x, k) => {
+    if (id === "tecnicos" && k === "abertas") {
+      return String(db.tarefas.filter((t) => t.tecnico === x.nome && ["Pendente", "Em andamento"].includes(t.status)).length);
+    }
+    
+    // Para equipamentos múltiplos, exibir como lista
+    if (id === "tarefas" && k === "equipamentos") {
+      return Array.isArray(x[k]) ? x[k].join(", ") : x[k];
+    }
+    
+    return x[k];
+  };
 
   const term = q.trim().toLowerCase();
   const list = rows.filter((x) =>
@@ -42,9 +71,23 @@ export default function Crud({ id }) {
   const save = (e) => {
     e.preventDefault();
     const o = {};
-    Object.entries(form.v).forEach(([k, val]) => { o[k] = val.trim(); });
+    Object.entries(form.v).forEach(([k, val]) => { 
+      // Preservar array de equipamentos sem trim
+      if (k === "equipamentos" && Array.isArray(val)) {
+        o[k] = val.filter(eq => eq.trim() !== "");
+      } else {
+        o[k] = typeof val === 'string' ? val.trim() : val;
+      }
+    });
+    
     if (!o[c.f[0][0]]) return setForm({ ...form, err: `Preencha o campo ${c.f[0][1]}.` });
     if (o.email && !EMAIL.test(o.email)) return setForm({ ...form, err: "Informe um e-mail válido." });
+    
+    // Validar que pelo menos 1 equipamento foi selecionado para tarefas
+    if (id === "tarefas" && (!o.equipamentos || o.equipamentos.length === 0)) {
+      return setForm({ ...form, err: "Selecione pelo menos 1 equipamento." });
+    }
+    
     if (form.id) {
       setDb((d) => ({ ...d, [id]: d[id].map((r) => (r.id === form.id ? { ...r, ...o } : r)) }));
       toast("Registro salvo.");
@@ -85,6 +128,80 @@ export default function Crud({ id }) {
                     )}
                   </label>
                 ))}
+                
+                {/* Campo especial para seleção múltipla de equipamentos */}
+                {id === "tarefas" && (
+                  <label style={{ gridColumn: "1 / span 2" }}>
+                    Equipamentos (selecione pelo menos 1)
+                    <div style={{ display: "flex", gap: "10px", marginTop: "5px" }}>
+                      <select 
+                        className="plain" 
+                        style={{ flex: 1 }}
+                        value=""
+                        onChange={(e) => e.target.value && addEquipamento(e.target.value)}
+                      >
+                        <option value="">Selecione um equipamento para adicionar...</option>
+                        {db.equipamentos.map((eq) => (
+                          <option key={eq.id} value={eq.nome}>
+                            {eq.nome} - {eq.tag} ({eq.local})
+                          </option>
+                        ))}
+                      </select>
+                      <button 
+                        type="button" 
+                        className="btn sm"
+                        onClick={() => {
+                          const select = document.querySelector('select[value=""]');
+                          if (select && select.value) addEquipamento(select.value);
+                        }}
+                      >
+                        <Icon n="i-plus" size={12} /> Adicionar
+                      </button>
+                    </div>
+                    
+                    {/* Lista de equipamentos selecionados */}
+                    <div style={{ marginTop: "10px" }}>
+                      {(form.v.equipamentos || []).length === 0 ? (
+                        <div style={{ color: "#666", fontStyle: "italic" }}>
+                          Nenhum equipamento selecionado
+                        </div>
+                      ) : (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "8px" }}>
+                          {(form.v.equipamentos || []).map((eq, idx) => (
+                            <div 
+                              key={idx} 
+                              style={{
+                                background: "#f0f0f0",
+                                padding: "6px 12px",
+                                borderRadius: "4px",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "8px"
+                              }}
+                            >
+                              <span>{eq}</span>
+                              <button 
+                                type="button"
+                                onClick={() => removeEquipamento(idx)}
+                                style={{
+                                  background: "none",
+                                  border: "none",
+                                  color: "#999",
+                                  cursor: "pointer",
+                                  fontSize: "12px"
+                                }}
+                                aria-label={`Remover ${eq}`}
+                              >
+                                <Icon n="i-x" size={12} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </label>
+                )}
+                
                 <label>Situação
                   <select className="plain" value={form.v.status} onChange={(e) => setV("status", e.target.value)}>
                     {c.st.map((o) => <option key={o}>{o}</option>)}
