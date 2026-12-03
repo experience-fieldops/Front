@@ -2,13 +2,15 @@
 const BASE = import.meta.env.VITE_API_URL || "";
 
 // Função de requisição genérica
-const req = async (method, path, body = null, token = null) => {
+const req = async (method, path, body = null) => {
   if (!BASE) return Promise.resolve(null);
   
   const headers = {
     "Content-Type": "application/json",
   };
   
+  // Buscar token de autenticação
+  const token = localStorage.getItem('authToken') || sessionStorage.getItem('authToken');
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
@@ -21,6 +23,17 @@ const req = async (method, path, body = null, token = null) => {
     });
     
     if (!response.ok) {
+      // Se for erro 401 (Unauthorized), limpar tokens
+      if (response.status === 401) {
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('userRole');
+        localStorage.removeItem('userEmail');
+        sessionStorage.removeItem('authToken');
+        sessionStorage.removeItem('userRole');
+        sessionStorage.removeItem('userEmail');
+        window.location.hash = '#login';
+      }
+      
       const error = await response.json().catch(() => ({ message: "Erro na requisição" }));
       throw new Error(error.message || `Erro ${response.status}`);
     }

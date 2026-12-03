@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "name": "Verify Write Operations",
+  "description": "Verifica se o usuário está autenticado antes de operações de escrita",
+  "version": "1",
+  "when": {
+    "type": "preToolUse",
+    "toolTypes": [
+      "write"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Verifique se esta operação de escrita é necessária para a integração backend. Confirme que: 1) O usuário está autenticado com token válido, 2) A operação corresponde a um endpoint do backend, 3) Os dados estão no formato correto para a API"
+  }
+}
